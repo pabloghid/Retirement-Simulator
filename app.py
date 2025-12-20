@@ -38,8 +38,19 @@ async def simulate_retirement(data: RetirementSimulationRequest):
             "type": item.indexer,
             "balance": item.amount
         })
-          
-    evolution = []
+
+    evolution = [{
+        "month": 0,
+            "total": sum(i["balance"] for i in balances),
+            "by_type": [
+                {
+                    "asset": i["asset"],
+                    "type": i["type"],
+                    "balance": i["balance"]
+                } for i in balances
+            ]
+        }
+    ]
     
     base_allocation = RISK_ALLOCATION[data.risk_profile]
     
@@ -112,9 +123,9 @@ async def simulate_retirement(data: RetirementSimulationRequest):
     # }
 
 @app.get("/indicators", tags=["Indicators"])
-def get_indicators():
-    ibov_return = get_ibov_annual_return()
-    selic_return = get_selic_annual()
+async def get_indicators():
+    ibov_return = await get_ibov_annual_return()
+    selic_return = await get_selic_annual()
     return {
         "ibov_annual_return": ibov_return,
         "selic_annual_return": selic_return,
@@ -122,16 +133,16 @@ def get_indicators():
     }
 
 @app.post("/estimate-inss", tags=["Simulation"])
-def estimate_inss(average_salary: float, years_contributed: int):
+def estimate_inss(payload: EstimateINSSRequest):
     """
     Retorna a estimativa do percentual do INSS e o valor da aposentadoria baseado na média salarial e anos contribuídos.
     """
     base = 0.60
-    extra_years = max(0, years_contributed - 20)
+    extra_years = max(0, payload.years_contributed - 20)
     extra = extra_years * 0.02
 
     rate = min(base + extra, 1.0)
-    benefit = average_salary * rate
+    benefit = payload.average_salary * rate
 
     return {
         "rate": round(rate * 100, 2),

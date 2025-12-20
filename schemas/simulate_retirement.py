@@ -22,10 +22,9 @@ class RetirementSimulationRequest(BaseModel):
     
 
 class EstimateINSSRequest(BaseModel):
-    age: int
-    contribution_years: int
-    monthly_contribution: float
-    
+    average_salary: float
+    years_contributed: int
+
 
 class GoalSeekerRequest(BaseModel):
     current_age: int
