@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from services.externalapi_client import get_ibov_annual_return, get_selic_annual
-from services.utils import annual_to_monthly, RISK_ALLOCATION, normalize_allocation
-from schemas.simulate_retirement import RetirementSimulationRequest, EstimateINSSRequest
+from services.utils import get_rates, RISK_ALLOCATION, normalize_allocation
+from schemas.simulate_retirement import RetirementSimulationRequest, EstimateINSSRequest, RealValueRequest
 from collections import defaultdict
 
 
@@ -20,16 +20,8 @@ async def simulate_retirement(data: RetirementSimulationRequest):
     total_months = (data.retirement_age - data.current_age) * 12
 
     # indicadores
-    ibov_annual = await get_ibov_annual_return()
-    selic_annual = await get_selic_annual()
-    ipca_annual = 0.0446  # valor fixo para simulação (não consegui achar API pública)
-    
-    rates = {
-        "ibov": annual_to_monthly(ibov_annual),
-        "selic": annual_to_monthly(selic_annual),
-        "ipca": annual_to_monthly(ipca_annual),
-    }
-    print(rates["ibov"], rates["selic"], rates["ipca"])
+    rates = await get_rates()
+
     # saldos iniciais
     balances = []
     for item in data.portfolio:
@@ -133,18 +125,39 @@ async def get_indicators():
     }
 
 @app.post("/estimate-inss", tags=["Simulation"])
-def estimate_inss(payload: EstimateINSSRequest):
+def estimate_inss(data: EstimateINSSRequest):
     """
     Retorna a estimativa do percentual do INSS e o valor da aposentadoria baseado na média salarial e anos contribuídos.
     """
     base = 0.60
-    extra_years = max(0, payload.years_contributed - 20)
+    extra_years = max(0, data.years_contributed - 20)
     extra = extra_years * 0.02
 
     rate = min(base + extra, 1.0)
-    benefit = payload.average_salary * rate
+    benefit = data.average_salary * rate
 
     return {
         "rate": round(rate * 100, 2),
         "estimated_benefit": round(benefit, 2)
+    }
+
+@app.post("/real-value", tags=["Simulation"])
+async def real_value_simulation(data: RealValueRequest):
+    """
+    Calcula o valor real (poder de compra) de um montante após X anos,
+    descontando a inflação (IPCA).
+    """
+
+    ipca_annual = 0.0446  # valor fixo para simulação (não consegui achar API pública)
+
+    real_value = data.current_value / ((1 + ipca_annual) ** data.years)
+
+    return {
+        "current_value": data.current_value,
+        "years": data.years,
+        "ipca_annual": ipca_annual,
+        "real_value": round(real_value, 2),
+        "loss_of_purchasing_power_percent": round(
+            (1 - real_value / data.current_value) * 100, 2
+        )
     }

@@ -28,7 +28,13 @@ class EstimateINSSRequest(BaseModel):
 
 class GoalSeekerRequest(BaseModel):
     current_age: int
-    target_age: int
+    retirement_age: int
     risk_profile: str
     target_amount: float
     portfolio: list[PortfolioItem]
+    incomes: list[Income]
+    expenses: list[Expense]
+    
+class RealValueRequest(BaseModel):
+    current_value: float
+    years: int
