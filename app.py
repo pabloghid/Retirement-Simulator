@@ -121,7 +121,7 @@ async def get_indicators():
     return {
         "ibov_annual_return": ibov_return,
         "selic_annual_return": selic_return,
-        "ipva_annual": 0.0446
+        "ipca_annual": 0.0446
     }
 
 @app.post("/estimate-inss", tags=["Simulation"])
